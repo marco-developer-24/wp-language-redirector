@@ -616,14 +616,19 @@ class SLR_Redirector {
     public function admin_delete_mapping() {
         if (!current_user_can('manage_options')) wp_die('No autorizado');
         check_admin_referer('slr_delete_mapping');
-        if (!isset($_POST['id'])) wp_redirect(admin_url('options-general.php?page=slr-mappings'));
+
+        $id = isset($_POST['id']) ? absint($_POST['id']) : 0;
+        $redirect_url = admin_url('options-general.php?page=slr-mappings');
+
+        if (!$id) {
+            wp_safe_redirect($redirect_url);
+            exit;
+        }
 
         global $wpdb;
-        $table = $this->table;
-        $id = intval($_POST['id']);
-        $wpdb->delete($table, ['id' => $id], ['%d']);
+        $wpdb->delete($this->table, ['id' => $id], ['%d']);
 
-        wp_redirect(admin_url('options-general.php?page=slr-mappings'));
+        wp_safe_redirect($redirect_url);
         exit;
     }
 
