@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - '**.php'
+      - '**/*.php'
+      - '*.php'
       - '.github/workflows/php-quality.yml'
   pull_request:
     paths:
