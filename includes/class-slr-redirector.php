@@ -159,7 +159,7 @@ class SLR_Redirector {
         $object_id = isset($_POST['object_id']) ? absint($_POST['object_id']) : 0;
         $object_type = isset($_POST['object_type']) ? sanitize_key(wp_unslash($_POST['object_type'])) : '';
 
-        if (!preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/', $target_lang)) {
+        if (!$this->is_valid_language_code($target_lang)) {
             $this->log_event('invalid_target_language', 'warning', $current_url, $source_lang, $target_lang, '', 'El código de idioma destino no tiene un formato válido.', $request_id, 'request_validation');
             wp_send_json_error([
                 'code' => 'invalid_target_language',
@@ -690,6 +690,14 @@ class SLR_Redirector {
 
         wp_safe_redirect($redirect_url);
         exit;
+    }
+
+    /**
+     * Valida el formato de un código de idioma simple o regional.
+     */
+    private function is_valid_language_code($language) {
+        return is_string($language)
+            && 1 === preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/', $language);
     }
 
     /**
