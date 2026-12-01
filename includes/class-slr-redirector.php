@@ -536,25 +536,62 @@ class SLR_Redirector {
      * Procesa formulario de añadir mapping (admin_post)
      */
     public function admin_add_mapping() {
-        if (!current_user_can('manage_options')) wp_die('No autorizado');
+        if (!current_user_can('manage_options')) {
+            wp_die('No autorizado');
+        }
+
         check_admin_referer('slr_add_mapping');
 
         global $wpdb;
         $table = $this->table;
 
-        $source_url = isset($_POST['source_url']) ? esc_url_raw(trim($_POST['source_url'])) : '';
-        $source_lang = isset($_POST['source_lang']) ? sanitize_text_field($_POST['source_lang']) : '';
-        $target_lang = isset($_POST['target_lang']) ? sanitize_text_field($_POST['target_lang']) : '';
-        $target_url = isset($_POST['target_url']) ? esc_url_raw(trim($_POST['target_url'])) : '';
-        $redirect_type = isset($_POST['redirect_type']) ? intval($_POST['redirect_type']) : 301;
+        $source_url = isset($_POST['source_url'])
+            ? esc_url_raw(trim(wp_unslash($_POST['source_url'])))
+            : '';
+        $source_lang = isset($_POST['source_lang'])
+            ? sanitize_text_field(wp_unslash($_POST['source_lang']))
+            : '';
+        $target_lang = isset($_POST['target_lang'])
+            ? sanitize_text_field(wp_unslash($_POST['target_lang']))
+            : '';
+        $target_url = isset($_POST['target_url'])
+            ? esc_url_raw(trim(wp_unslash($_POST['target_url'])))
+            : '';
+        $redirect_type = isset($_POST['redirect_type'])
+            ? absint($_POST['redirect_type'])
+            : 301;
 
-        // simple validation
-        if (empty($source_lang) || empty($target_lang) || empty($target_url) || empty($source_url)) {
-            wp_redirect(add_query_arg('slr_err', 'missing', wp_get_referer()));
+        $source_parts = wp_parse_url($source_url);
+        $target_parts = wp_parse_url($target_url);
+
+        $valid_source_url = is_array($source_parts)
+            && !empty($source_parts['host'])
+            && isset($source_parts['scheme'])
+            && in_array(strtolower($source_parts['scheme']), ['http', 'https'], true)
+            && !isset($source_parts['user'])
+            && !isset($source_parts['pass']);
+
+        $valid_target_url = is_array($target_parts)
+            && !empty($target_parts['host'])
+            && isset($target_parts['scheme'])
+            && in_array(strtolower($target_parts['scheme']), ['http', 'https'], true)
+            && !isset($target_parts['user'])
+            && !isset($target_parts['pass']);
+
+        $redirect_url = admin_url('options-general.php?page=slr-mappings');
+
+        if (
+            empty($source_lang)
+            || empty($target_lang)
+            || !$valid_source_url
+            || !$valid_target_url
+            || !in_array($redirect_type, [301, 302], true)
+        ) {
+            wp_safe_redirect(add_query_arg('slr_err', 'invalid', $redirect_url));
             exit;
         }
 
-        $wpdb->insert($table, [
+        $inserted = $wpdb->insert($table, [
             'source_type' => 'url',
             'source_id'   => null,
             'source_url'  => $source_url,
@@ -565,7 +602,12 @@ class SLR_Redirector {
             'active' => 1,
         ], ['%s','%d','%s','%s','%s','%s','%d','%d']);
 
-        wp_redirect(admin_url('options-general.php?page=slr-mappings'));
+        if (false === $inserted) {
+            wp_safe_redirect(add_query_arg('slr_err', 'database', $redirect_url));
+            exit;
+        }
+
+        wp_safe_redirect($redirect_url);
         exit;
     }
 
