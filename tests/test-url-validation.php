@@ -1,6 +1,6 @@
 <?php
 /**
- * Standalone regression tests for SLR_Redirector URL validation.
+ * Standalone regression tests for SLR_Redirector input validation.
  *
  * Run with: php tests/test-url-validation.php
  */
@@ -23,30 +23,45 @@ require_once __DIR__ . '/../includes/class-slr-redirector.php';
 
 $reflection = new ReflectionClass('SLR_Redirector');
 $redirector = $reflection->newInstanceWithoutConstructor();
-$method = $reflection->getMethod('is_valid_http_url');
-$method->setAccessible(true);
+
+$url_method = $reflection->getMethod('is_valid_http_url');
+$url_method->setAccessible(true);
+
+$language_method = $reflection->getMethod('is_valid_language_code');
+$language_method->setAccessible(true);
 
 $cases = [
-    'https URL' => ['https://example.com/page', true],
-    'http URL with port and path' => ['http://example.com:8080/catalog/item', true],
-    'external HTTPS URL' => ['https://external.example.org/translated-page', true],
-    'FTP URL' => ['ftp://example.com/file', false],
-    'JavaScript URL' => ['javascript:alert(1)', false],
-    'protocol-relative URL' => ['//example.com/page', false],
-    'relative URL' => ['/translated-page', false],
-    'URL without host' => ['https:///page', false],
-    'URL with username' => ['https://user@example.com/page', false],
-    'URL with password' => ['https://user:secret@example.com/page', false],
-    'empty URL' => ['', false],
-    'null value' => [null, false],
-    'non-string value' => [123, false],
+    'https URL' => [$url_method, 'https://example.com/page', true],
+    'http URL with port and path' => [$url_method, 'http://example.com:8080/catalog/item', true],
+    'external HTTPS URL' => [$url_method, 'https://external.example.org/translated-page', true],
+    'FTP URL' => [$url_method, 'ftp://example.com/file', false],
+    'JavaScript URL' => [$url_method, 'javascript:alert(1)', false],
+    'protocol-relative URL' => [$url_method, '//example.com/page', false],
+    'relative URL' => [$url_method, '/translated-page', false],
+    'URL without host' => [$url_method, 'https:///page', false],
+    'URL with username' => [$url_method, 'https://user@example.com/page', false],
+    'URL with password' => [$url_method, 'https://user:secret@example.com/page', false],
+    'empty URL' => [$url_method, '', false],
+    'null URL' => [$url_method, null, false],
+    'non-string URL' => [$url_method, 123, false],
+    'two-letter language' => [$language_method, 'es', true],
+    'three-letter language' => [$language_method, 'fil', true],
+    'regional language' => [$language_method, 'es-ar', true],
+    'regional language with numeric region' => [$language_method, 'es-419', true],
+    'uppercase language' => [$language_method, 'ES', false],
+    'language with underscore' => [$language_method, 'es_AR', false],
+    'language with spaces' => [$language_method, 'es ar', false],
+    'language with script injection' => [$language_method, '<script>', false],
+    'empty language' => [$language_method, '', false],
+    'null language' => [$language_method, null, false],
+    'non-string language' => [$language_method, 42, false],
 ];
 
 $failures = 0;
 
 foreach ($cases as $label => $case) {
-    $actual = $method->invoke($redirector, $case[0]);
-    $expected = $case[1];
+    $actual = $case[0]->invoke($redirector, $case[1]);
+    $expected = $case[2];
 
     if ($actual !== $expected) {
         $failures++;
@@ -58,8 +73,8 @@ foreach ($cases as $label => $case) {
 }
 
 if ($failures > 0) {
-    fwrite(STDERR, "{$failures} URL validation test(s) failed.\n");
+    fwrite(STDERR, "{$failures} validation test(s) failed.\n");
     exit(1);
 }
 
-echo count($cases) . " URL validation tests passed.\n";
+echo count($cases) . " validation tests passed.\n";
