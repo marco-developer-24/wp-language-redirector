@@ -159,6 +159,15 @@ class SLR_Redirector {
         $object_id = isset($_POST['object_id']) ? absint($_POST['object_id']) : 0;
         $object_type = isset($_POST['object_type']) ? sanitize_key(wp_unslash($_POST['object_type'])) : '';
 
+        if (!preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/', $target_lang)) {
+            $this->log_event('invalid_target_language', 'warning', $current_url, $source_lang, $target_lang, '', 'El código de idioma destino no tiene un formato válido.', $request_id, 'request_validation');
+            wp_send_json_error([
+                'code' => 'invalid_target_language',
+                'message' => 'El código de idioma destino no es válido.',
+                'request_id' => $request_id,
+            ], 422);
+        }
+
         if (empty($target_lang)) {
             $this->log_event('missing_target_language', 'warning', $current_url, $source_lang, '', '', 'El selector no proporcionó un idioma destino.', $request_id, 'request_validation');
             wp_send_json_error([
@@ -187,7 +196,11 @@ class SLR_Redirector {
                 $object_id, $source_lang, $target_lang
             ));
             if ($row) {
-                wp_send_json_success(['url' => esc_url_raw($row->target_url)]);
+                if ($this->is_valid_http_url($row->target_url)) {
+                    wp_send_json_success(['url' => esc_url_raw($row->target_url)]);
+                }
+
+                $this->log_event('invalid_mapping_target', 'error', $current_url, $source_lang, $target_lang, '', 'El mapping por objeto contiene una URL destino no válida.', $request_id, 'mapping_validation');
             }
         }
 
@@ -204,7 +217,12 @@ class SLR_Redirector {
             ));
             if (!empty($rows)) {
                 $r = $rows[0];
-                wp_send_json_success(['url' => esc_url_raw($r->target_url)]);
+
+                if ($this->is_valid_http_url($r->target_url)) {
+                    wp_send_json_success(['url' => esc_url_raw($r->target_url)]);
+                }
+
+                $this->log_event('invalid_mapping_target', 'error', $current_url, $source_lang, $target_lang, '', 'El mapping por URL contiene una URL destino no válida.', $request_id, 'mapping_validation');
             }
         }
 
@@ -217,7 +235,7 @@ class SLR_Redirector {
                 } else {
                     $link = get_permalink($translated);
                 }
-                if ($link && !is_wp_error($link)) {
+                if (!is_wp_error($link) && $this->is_valid_http_url($link)) {
                     wp_send_json_success(['url' => esc_url_raw($link)]);
                 }
             }
@@ -672,6 +690,26 @@ class SLR_Redirector {
 
         wp_safe_redirect($redirect_url);
         exit;
+    }
+
+    /**
+     * Comprueba que una URL de navegación sea absoluta y utilice HTTP o HTTPS.
+     * Se permiten hosts externos porque los mappings manuales pueden apuntar a otros dominios.
+     */
+    private function is_valid_http_url($url) {
+        if (!is_string($url) || '' === trim($url)) {
+            return false;
+        }
+
+        $parsed = wp_parse_url($url);
+
+        return is_array($parsed)
+            && !empty($parsed['host'])
+            && isset($parsed['scheme'])
+            && in_array(strtolower($parsed['scheme']), ['http', 'https'], true)
+            && !isset($parsed['user'])
+            && !isset($parsed['pass'])
+            && '' !== esc_url_raw($url);
     }
 
     /**
