@@ -19,6 +19,14 @@ if (!function_exists('esc_url_raw')) {
     }
 }
 
+if (!function_exists('sanitize_key')) {
+    function sanitize_key($key) {
+        return is_string($key)
+            ? strtolower(preg_replace('/[^a-z0-9_\\-]/', '', $key))
+            : '';
+    }
+}
+
 require_once __DIR__ . '/../includes/class-slr-redirector.php';
 
 $reflection = new ReflectionClass('SLR_Redirector');
@@ -78,3 +86,36 @@ if ($failures > 0) {
 }
 
 echo count($cases) . " validation tests passed.\n";
+
+$detect_method = $reflection->getMethod('detect_language_from_url');
+$detect_method->setAccessible(true);
+
+$detection_cases = [
+    'query language takes precedence over path' => ['https://example.com/fr/page?lang=en', 'en'],
+    'supported language query is detected' => ['https://example.com/?lang=fr', 'fr'],
+    'language path prefix is detected' => ['https://example.com/es/catalog/item', 'es'],
+    'unsupported query falls back to supported path prefix' => ['https://example.com/es/page?lang=de', 'es'],
+    'unsupported language is ignored' => ['https://example.com/de/page', ''],
+    'array-shaped language query is ignored safely' => ['https://example.com/?lang%5B%5D=en', ''],
+    'array-shaped query falls back to supported path prefix' => ['https://example.com/fr/page?lang%5B%5D=en', 'fr'],
+    'empty URL returns no language' => ['', ''],
+];
+
+foreach ($detection_cases as $label => [$url, $expected]) {
+    $actual = $detect_method->invoke($redirector, $url);
+
+    if ($actual !== $expected) {
+        $failures++;
+        fwrite(STDERR, "FAIL: {$label} (expected " . var_export($expected, true) . ", got " . var_export($actual, true) . ")\\n");
+        continue;
+    }
+
+    echo "PASS: {$label}\\n";
+}
+
+if ($failures > 0) {
+    fwrite(STDERR, "{$failures} regression test(s) failed.\\n");
+    exit(1);
+}
+
+echo count($detection_cases) . " language detection tests passed.\\n";
