@@ -738,7 +738,7 @@ class SLR_Redirector {
 
         if (!empty($parsed['query'])) {
             parse_str($parsed['query'], $query);
-            if (!empty($query['lang'])) {
+            if (!empty($query['lang']) && is_string($query['lang'])) {
                 $query_lang = sanitize_key($query['lang']);
                 if (in_array($query_lang, ['es', 'en', 'fr'], true)) {
                     return $query_lang;
