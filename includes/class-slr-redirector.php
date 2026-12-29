@@ -159,20 +159,20 @@ class SLR_Redirector {
         $object_id = isset($_POST['object_id']) ? absint($_POST['object_id']) : 0;
         $object_type = isset($_POST['object_type']) ? sanitize_key(wp_unslash($_POST['object_type'])) : '';
 
-        if (!$this->is_valid_language_code($target_lang)) {
-            $this->log_event('invalid_target_language', 'warning', $current_url, $source_lang, $target_lang, '', 'El código de idioma destino no tiene un formato válido.', $request_id, 'request_validation');
-            wp_send_json_error([
-                'code' => 'invalid_target_language',
-                'message' => 'El código de idioma destino no es válido.',
-                'request_id' => $request_id,
-            ], 422);
-        }
-
         if (empty($target_lang)) {
             $this->log_event('missing_target_language', 'warning', $current_url, $source_lang, '', '', 'El selector no proporcionó un idioma destino.', $request_id, 'request_validation');
             wp_send_json_error([
                 'code' => 'missing_target_language',
                 'message' => 'El selector no proporcionó un idioma destino.',
+                'request_id' => $request_id,
+            ], 422);
+        }
+
+        if (!$this->is_valid_language_code($target_lang)) {
+            $this->log_event('invalid_target_language', 'warning', $current_url, $source_lang, $target_lang, '', 'El código de idioma destino no tiene un formato válido.', $request_id, 'request_validation');
+            wp_send_json_error([
+                'code' => 'invalid_target_language',
+                'message' => 'El código de idioma destino no es válido.',
                 'request_id' => $request_id,
             ], 422);
         }
